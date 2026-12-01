@@ -19,7 +19,9 @@ import { menus } from "@/lib/menu";
 import { useNavigate } from "@tanstack/react-router";
 import SermonSidebar from "@/components/sermons/sermon-sidebar";
 import { useLangue } from "@/context/langue-context";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import { Avatar } from "@/components/ui/avatar";
+import LangueFlag from "@/components/commons/langue-flag";
+import { countryOf, useFlagCode } from "@/lib/flags";
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // Note: I'm using state to show active item.
@@ -33,6 +35,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { setOpen } = useSidebar();
   const navigate = useNavigate();
   const { lng, langName } = useLangue();
+  const flagCode = useFlagCode(lng);
 
   const [sideMenus, setSideMenus] = React.useState(menus);
 
@@ -65,11 +68,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     className={`text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg`}
                   >
                     <Avatar>
-                      <AvatarImage
+                      <LangueFlag
                         alt="logo"
-                        src={`/images/drapeau/${lng?.split("-")[0]}.jpg`}
+                        code={flagCode}
+                        fallbackCode={countryOf(lng)}
                         className={`size-8 p-1.5 rounded-2xl -ml-1`}
-                      ></AvatarImage>
+                      ></LangueFlag>
                     </Avatar>
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">

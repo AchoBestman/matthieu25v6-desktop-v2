@@ -1,0 +1,8 @@
+# Requis par pnpm 9 (utilisé dans le CI) : ce dépôt est un seul paquet
+packages:
+  - '.'
+
+# Dépendances autorisées à exécuter leur script d'installation (pnpm 10+)
+allowBuilds:
+  '@tailwindcss/oxide': true
+  esbuild: true

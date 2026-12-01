@@ -21,7 +21,8 @@ export function SearchDrawer({
   const handleClear = () => setQuery("");
   const [searchParamsDebouce] = useDebounce(query, 300);
   const { lng } = useLangue();
-  const { fontSize, setVerseNumber, setNumber } = useSermon();
+  const { fontSize, setVerseNumber, setNumber, setVerseToSelect } =
+    useSermon();
   const navigate = useNavigate();
 
   const {
@@ -107,12 +108,16 @@ export function SearchDrawer({
                     onClick={() => {
                       setNumber(item.sermon_number.toString());
                       setVerseNumber(item.number.toString());
+                      setVerseToSelect({
+                        sermon: Number(item.sermon_number),
+                        verse: Number(item.number),
+                      });
                       onClose();
                       navigate({ to: "/sermons" });
                     }}
                   >
                     <span className="bg-blue-600 dark:bg-yellow-300 text-white dark:text-black p-1">
-                      [k{item.sermon_number}.v{item.number}]
+                      [Kc.{item.sermon_number}.v{item.number}]
                     </span>{" "}
                     {highlightText(item.content, query)}
                   </button>

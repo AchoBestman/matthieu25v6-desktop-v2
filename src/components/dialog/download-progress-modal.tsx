@@ -8,7 +8,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { downloadDrogressType } from "@/lib/utils";
 import { tr } from "@/translation";
-import { Delete } from "lucide-react";
+import { Delete, Minus, Pause, Play } from "lucide-react";
+import { useEffect } from "react";
+import { registerOpenModal } from "@/lib/active-downloads";
 
 const DownloadProgressModal = ({
   open,
@@ -18,6 +20,9 @@ const DownloadProgressModal = ({
   cancel,
   stopDownloading,
   type,
+  itemName,
+  paused,
+  onTogglePause,
 }: {
   open: boolean;
   onOpenChange: (value: boolean) => void;
@@ -26,7 +31,14 @@ const DownloadProgressModal = ({
   progress: downloadDrogressType;
   cancel?: boolean;
   type?: string;
+  itemName?: string; // titre de ce qui est téléchargé
+  paused?: boolean;
+  onTogglePause?: () => void;
 }) => {
+  useEffect(() => {
+    if (open) return registerOpenModal();
+  }, [open]);
+
   return (
     <div>
       <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -37,6 +49,9 @@ const DownloadProgressModal = ({
                 ? tr("download.langue_is_downloaded")
                 : title}
             </AlertDialogTitle>
+            {itemName && (
+              <p className="text-sm font-bold break-words">{itemName}</p>
+            )}
             <div className="w-full italic">
               <div className="flex items-center space-x-2 w-full">
                 <div className="relative flex-1 h-4 bg-gray-200 rounded overflow-hidden">
@@ -71,9 +86,30 @@ const DownloadProgressModal = ({
             (type && type !== "appLoad") ||
             progress.percent === 100) && (
             <AlertDialogFooter>
+              {onTogglePause && progress.percent < 100 && (
+                <button
+                  type="button"
+                  onClick={onTogglePause}
+                  className="border-pkp-ocean italic dark:border-white border-2 cursor-pointer inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-medium"
+                >
+                  {paused ? (
+                    <Play className="mr-1 h-4 w-4" />
+                  ) : (
+                    <Pause className="mr-1 h-4 w-4" />
+                  )}
+                  {paused ? tr("button.resume") : tr("button.pause")}
+                </button>
+              )}
               {cancel && (
                 <AlertDialogCancel className="border-pkp-ocean italic dark:border-white border-2 cursor-pointer">
-                  {tr("button.close")}
+                  {progress.percent === 100 ? (
+                    tr("button.close")
+                  ) : (
+                    <>
+                      <Minus className="mr-1 h-4 w-4" />
+                      {tr("button.minimize")}
+                    </>
+                  )}
                 </AlertDialogCancel>
               )}
             </AlertDialogFooter>

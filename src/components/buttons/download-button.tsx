@@ -1,13 +1,18 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { AudioFolder, cancelDownload, createPaths, downloadDrogressType, FileExtension, startDownload } from "@/lib/utils";
+import { AudioFolder, createPaths, downloadDrogressType, FileExtension } from "@/lib/utils";
 import { tr } from "@/translation";
 import DownloadProgressModal from "../dialog/download-progress-modal";
 import { useLangue } from "@/context/langue-context";
 import { handleConfirmAlert } from "@/lib/alert-confirm-options";
-import { clearHistory, DownloadHistoryItem, loadHistory, updateHistory } from "@/lib/download-history";
+import { DownloadHistoryItem, findHistory } from "@/lib/download-history";
 import { downloadDir } from "@tauri-apps/api/path";
+import {
+  cancelFileDownload,
+  pauseFileDownload,
+  runFileDownload,
+} from "@/lib/file-downloads";
 
 export async function downloadAudioWithProgress(
   initial: string,
@@ -25,22 +30,30 @@ export async function downloadAudioWithProgress(
   const downloads = await downloadDir();
   const fullPath = `${downloads}/${filePath}`;
 
-  let historyItem: DownloadHistoryItem = {
+  // Reprendre là où l'on s'était arrêté si ce fichier est resté inachevé
+  const previous = findHistory(fileName, subFolder);
+  const resumable =
+    previous && previous.url === url && previous.progress < 100
+      ? previous
+      : undefined;
+
+  const historyItem: DownloadHistoryItem = {
     fileName,
     fileOriginalName: fileOriginalName || "",
     url,
     lng: initial,
     folder: subFolder,
-    progress: 0,
-    downloadedSize: 0,
-    totalSize: 0,
+    progress: resumable?.progress ?? 0,
+    downloadedSize: resumable?.downloadedSize ?? 0,
+    totalSize: resumable?.totalSize ?? 0,
     status: "downloading",
     modelId,
-    albumId
+    albumId,
+    extension,
+    filePath: fullPath,
   };
-  updateHistory(historyItem);
 
-  await startDownload(modelId, url, fullPath, historyItem, onProgress);
+  return runFileDownload(historyItem, onProgress);
 }
 
 export const DownloadButton = ({
@@ -75,11 +88,12 @@ export const DownloadButton = ({
     setOpenProgress(!openProgress);
   };
 
-  const stopDownloading = async() => {
-    await cancelDownload(modelId)// clear before from the client and next clear locally
-    clearHistory(modelId)
-    console.log('start clear history',modelId,loadHistory())
-    window.dispatchEvent(new Event("downloadHistoryUpdated"));
+  const [paused, setPaused] = useState(false);
+
+  const stopDownloading = async () => {
+    const item = findHistory(fileName, subFolder);
+    if (item) await cancelFileDownload(item);
+    setPaused(false);
   };
 
   useEffect(() => {
@@ -91,16 +105,12 @@ export const DownloadButton = ({
     return () => {};
   }, [progress]);
 
-  const handleDownload = async () => {
-    if (!navigator.onLine) {
-      handleConfirmAlert(tr("alert.cannot_download"))
-      return;
-    }
+  const download = async () => {
     try {
-      onOpenChangeProgress();
+      setPaused(false);
       setIsDownloading(true);
       setFinishedDownload(false);
-      await downloadAudioWithProgress(
+      const result = await downloadAudioWithProgress(
         lng,
         audioUrl,
         subFolder,
@@ -112,11 +122,36 @@ export const DownloadButton = ({
         fileOriginalName,
         albumId
       );
+      setPaused(result === "paused");
     } catch (error) {
       console.error("❌ Download failed:", error);
+      // Coupure : le fichier partiel est gardé, on propose de reprendre
+      setPaused(Boolean(findHistory(fileName, subFolder)));
     } finally {
       setIsDownloading(false);
     }
+  };
+
+  const handleDownload = async () => {
+    if (!navigator.onLine) {
+      handleConfirmAlert(tr("alert.cannot_download"))
+      return;
+    }
+    onOpenChangeProgress();
+    await download();
+  };
+
+  const togglePause = async () => {
+    if (!paused) {
+      const item = findHistory(fileName, subFolder);
+      if (item) await pauseFileDownload(item);
+      return;
+    }
+    if (!navigator.onLine) {
+      handleConfirmAlert(tr("alert.cannot_download"))
+      return;
+    }
+    await download();
   };
 
   return (
@@ -128,6 +163,9 @@ export const DownloadButton = ({
         title={tr("download.waiting_for_downloaded_audio")}
         cancel={true}
         stopDownloading={stopDownloading}
+        itemName={fileOriginalName || fileName}
+        paused={paused}
+        onTogglePause={togglePause}
       />
       <div onClick={handleDownload} id="downloadBtn">
         {children || (

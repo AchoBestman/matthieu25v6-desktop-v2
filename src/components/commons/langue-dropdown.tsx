@@ -8,27 +8,41 @@ import { Input } from "@/components/ui/input";
 import { resources } from "@/lib/resources";
 import { findAll } from "@/lib/resources/langue";
 import React, { ChangeEvent, useEffect, useRef, useState } from "react";
-import { dbExist, deleteDb, downloadWithProgress } from "@/lib/database";
+import { dbExist, deleteDb } from "@/lib/database";
+import { handleConfirmAlert } from "@/lib/alert-confirm-options";
+import {
+  cancelLangueDownload,
+  findLangueDownload,
+  LANGUE_INSTALLED_EVENT,
+  pauseLangueDownload,
+  runLangueDownload,
+} from "@/lib/langue-downloads";
 import { Download, RefreshCcw, Trash } from "lucide-react";
-import { API_URL } from "@/lib/env";
 import { downloadDrogressType } from "@/lib/utils";
 import { tr } from "@/translation";
 import DownloadProgressModal from "@/components/dialog/download-progress-modal";
 import DisplayAlert from "@/components/dialog/display-alert";
 import { Langue } from "@/schemas/langue";
 import { useLangue } from "@/context/langue-context";
-import { Avatar, AvatarImage } from "../ui/avatar";
+import { Avatar } from "../ui/avatar";
+import LangueFlag from "./langue-flag";
+import { flagCodeOf, rememberFlagCodes } from "@/lib/flags";
 import { useSermon } from "@/context/sermon-context";
+import { AppDataUpdate, dbHasNewUpdate, getTotalAppDataUpdatesAvailable } from "@/lib/db-updates";
 
 export type LangueDataType = {
   id: number;
   name: string;
   lang: string;
-  icon: string;
   countryFip: string;
+  flagCode?: string;
+  icon?: string; // liste fixe de la page d'accueil
   translation: string;
   exist: boolean;
+  currentUpdate?: AppDataUpdate;
 };
+
+export const isCommon = false;
 
 const LangueDropdown = () => {
   const { setDefaultLangue, lng } = useLangue();
@@ -44,9 +58,14 @@ const LangueDropdown = () => {
     totalSize: 0,
   });
   const [open, setOpen] = useState<boolean>(false);
-  const abortRef = useRef(false);
+  // Langue affichée dans la fenêtre de progression
+  const [downloading, setDownloading] = useState<{
+    initial: string;
+    name: string;
+    update?: AppDataUpdate;
+  }>({ initial: "", name: "" });
+  const [paused, setPaused] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null); // Ref pour l'input
-
   const onOpenChange = () => {
     setOpen(!open);
   };
@@ -55,35 +74,62 @@ const LangueDropdown = () => {
     setOpenProgress(!openProgress);
   };
 
-  const stopDownloading = () => {
-    abortRef.current = !abortRef.current;
+  const stopDownloading = async () => {
+    await cancelLangueDownload(downloading.initial);
+    setPaused(false);
   };
 
-  const downloadDb = async (initial: string) => {
+  const download = async (target: typeof downloading) => {
     try {
-      abortRef.current = false;
-      onOpenChangeProgress();
-      setProgress({
-        percent: 0,
-        downloadSize: 0,
-        totalSize: 0,
-      });
-      await downloadWithProgress(
-        `${API_URL}/auth/download/${initial}`,
-        initial,
-        (percent) => {
-          setProgress(percent);
-        },
-        () => abortRef.current
+      setPaused(false);
+      const result = await runLangueDownload(
+        target.initial,
+        target.name,
+        target.update,
+        (percent) => setProgress(percent)
       );
+      setPaused(result === "paused");
     } catch (err) {
       console.error("Error downloading database:", err);
+      setPaused(Boolean(findLangueDownload(target.initial)));
     }
+  };
+
+  const downloadDb = async (initial: string, currentUpdate?: AppDataUpdate) => {
+    if (!navigator.onLine) {
+      handleConfirmAlert(tr("alert.cannot_download"));
+      return;
+    }
+    const name = langues.find((item) => item.lang === initial)?.name ?? initial;
+    const target = { initial, name, update: currentUpdate };
+    const previous = findLangueDownload(initial);
+    setDownloading(target);
+    setProgress({
+      percent: previous?.progress ?? 0,
+      downloadSize: previous?.downloadedSize ?? 0,
+      totalSize: previous?.totalSize ?? 0,
+    });
+    onOpenChangeProgress();
+    await download(target);
+  };
+
+  const togglePause = async () => {
+    if (!paused) {
+      await pauseLangueDownload(downloading.initial);
+      return;
+    }
+    if (!navigator.onLine) {
+      handleConfirmAlert(tr("alert.cannot_download"));
+      return;
+    }
+    await download(downloading);
   };
 
   const removeDb = async (initial: string) => {
     try {
-      await deleteDb(initial);
+      // Abandonner aussi une mise à jour inachevée de cette langue
+      if (findLangueDownload(initial)) await cancelLangueDownload(initial);
+      await deleteDb(initial, isCommon);
       await availabeLangues();
     } catch (err) {
       console.error("Error deleting database:", err);
@@ -102,26 +148,54 @@ const LangueDropdown = () => {
       },
       { column: "order", direction: "ASC" }
     );
+
     const data = response.data;
+    const priorityLangues = ["en-en", "fr-fr", "es-es", "pt-pt"];
 
     const customLangues = await Promise.all(
       data.map(async (item: Langue) => {
-        const status = await dbExist(item.initial);
+        const status = await dbExist(item.initial, isCommon);
         const itemToArray = item.initial.split("-");
         const countryFip = itemToArray[0];
 
         return {
           id: item.id,
-          icon: `/images/drapeau/${countryFip}.jpg`,
+          flagCode: flagCodeOf(item.initial, item.other_initials),
           lang: item.initial,
           name: item.libelle,
-          countryFip: countryFip,
+          countryFip,
           translation: item.web_translation,
           exist: status,
+          currentUpdate: dbHasNewUpdate(item.initial),
         };
       })
     );
 
+    rememberFlagCodes(
+      Object.fromEntries(
+        customLangues.map((item) => [item.lang, item.flagCode])
+      )
+    );
+
+    // Tri personnalisé : existence, priorité, updatedAt, order
+    // Tri personnalisé : existence + priorité
+    customLangues.sort((a, b) => {
+      // 1️⃣ Langues existantes avant non-existantes
+      if (a.exist && !b.exist) return -1;
+      if (!a.exist && b.exist) return 1;
+
+      // 2️⃣ Langues prioritaires en tête parmi les existantes
+      const aPriority = priorityLangues.indexOf(a.lang);
+      const bPriority = priorityLangues.indexOf(b.lang);
+      if (aPriority !== -1 && bPriority === -1) return -1;
+      if (aPriority === -1 && bPriority !== -1) return 1;
+      if (aPriority !== -1 && bPriority !== -1) return aPriority - bPriority;
+
+      // 3️⃣ Sinon on garde l'ordre actuel
+      return 0;
+    });
+
+    // Mise à jour des états
     setLangues(customLangues);
     setSearchLangues(customLangues);
   };
@@ -161,9 +235,14 @@ const LangueDropdown = () => {
     availabeLangues();
   }, [lng]);
 
+  // Une base vient d'être installée (même reprise depuis la pastille)
   useEffect(() => {
-    if (progress.percent === 100) availabeLangues();
-  }, [progress]);
+    const refresh = () => {
+      availabeLangues();
+    };
+    window.addEventListener(LANGUE_INSTALLED_EVENT, refresh);
+    return () => window.removeEventListener(LANGUE_INSTALLED_EVENT, refresh);
+  }, [lng]);
 
   // Focus automatique sur l'input quand le dropdown s'ouvre
   useEffect(() => {
@@ -181,6 +260,9 @@ const LangueDropdown = () => {
         onOpenChange={onOpenChangeProgress}
         progress={progress}
         title={tr("download.waiting_for_downloaded_langue")}
+        itemName={downloading.name}
+        paused={paused}
+        onTogglePause={togglePause}
         cancel={true}
         stopDownloading={stopDownloading}
       />
@@ -200,8 +282,9 @@ const LangueDropdown = () => {
             <span className="h-8 w-8  ml-1.5 cursor-pointer">
               {activeLang() && (
                 <Avatar>
-                  <AvatarImage
-                    src={activeLang().icon}
+                  <LangueFlag
+                    code={activeLang().flagCode ?? activeLang().countryFip}
+                    fallbackCode={activeLang().countryFip}
                     alt={activeLang().name}
                     className="object-cover p-0.5 rounded-full"
                   />
@@ -209,6 +292,11 @@ const LangueDropdown = () => {
               )}
             </span>
             <span className="text-white cursor-pointer">
+              {getTotalAppDataUpdatesAvailable().length > 0 && getTotalAppDataUpdatesAvailable().includes(lng) && (
+                <span className="bg-red-500 px-1 py-0.5 rounded-full">
+                  {getTotalAppDataUpdatesAvailable().length}
+                </span>
+              )}
               <svg
                 className={`stroke-gray-500 dark:stroke-gray-400 transition-transform duration-200 ${
                   isOpen ? "rotate-180" : ""
@@ -269,9 +357,10 @@ const LangueDropdown = () => {
                       >
                         <div className="flex items-center justify-center">
                           <Avatar>
-                            <AvatarImage
+                            <LangueFlag
                               alt={item.lang}
-                              src={item.icon}
+                              code={item.flagCode ?? item.countryFip}
+                              fallbackCode={item.countryFip}
                               width={20}
                               height={20}
                               className="rounded-full p-0.5"
@@ -284,12 +373,16 @@ const LangueDropdown = () => {
                       <button className="flex cursor-pointer mr-4">
                         {item.exist ? (
                           <>
-                            <button
-                              className="cursor-pointer"
-                              onClick={() => downloadDb(item.lang)}
-                            >
-                              <RefreshCcw className="w-5 text-pkp-ocean dark:text-white mx-2"></RefreshCcw>
-                            </button>
+                            {item.currentUpdate && (
+                              <button
+                                className="cursor-pointer"
+                                onClick={() =>
+                                  downloadDb(item.lang, item.currentUpdate)
+                                }
+                              >
+                                <RefreshCcw className="w-5 text-pkp-ocean dark:text-white mx-2"></RefreshCcw>
+                              </button>
+                            )}
                             <button
                               className="cursor-pointer"
                               onClick={() => removeDb(item.lang)}

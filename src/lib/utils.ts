@@ -6,7 +6,7 @@ import { Sermon } from "@/schemas/sermon";
 import { downloadDir } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { DownloadHistoryItem, updateHistory } from "./download-history";
+import { DownloadHistoryItem } from "./download-history";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -28,11 +28,11 @@ export type FileExtension = "pdf" | "mp3" | "mp4" | "doc";
 //download status
 export type DownloadStatus =
   | "Downloading"
+  | "Paused"
   | "Completed"
-  | "Failed"
-  | "Cancelled";
+  | "Cancelled"
+  | { Failed: string };
 
-// download progress structure
 export type DownloadProgress = {
   percent: number;
   downloaded_mb: number;
@@ -41,6 +41,15 @@ export type DownloadProgress = {
   id: string;
   file_path: string;
 };
+
+export interface DbInfo {
+    subdir: string,
+    lang: string,
+    dbname: string,
+    dbpath: string,
+    isCommon: boolean,
+}
+
 //all downloaded files will be put in the download folder
 export const DownloadBaseDir = BaseDirectory.Download;
 
@@ -49,6 +58,24 @@ export const AppDatabaseDir = BaseDirectory.AppData;
 
 // files base path
 export const BasePath = "Philippekacou";
+
+// databases
+export const APP_DB_NAME = "matth25v6";
+export const COMMON_DB_NAME = "common";
+
+/**
+ * Récupère les infos de base de données via Tauri (Rust)
+ * @param initial - code sous forme "AA-AA" ou "AA-AAA" (ex: FR-fr, cd-swe)
+ * @param isCommon - si true, renvoie la DB commune
+ */
+export async function getDbInfo(initial: string, isCommon: boolean = false): Promise<DbInfo> {
+  return await invoke<DbInfo>("resolve_db_info", {
+    initial,
+    isCommon,
+    appDbName: APP_DB_NAME,
+    commonDbName: COMMON_DB_NAME,
+  });
+}
 
 export const createPaths = async (
   initial: string,
@@ -256,71 +283,58 @@ export async function openFile(relativePath: string) {
 }
 
 export async function startDownload(
-  modelId: number,
+  id: string, // chemin complet du fichier
   url: string,
-  filePath: string,
-  historyItem: DownloadHistoryItem,
+  save: (changes: Partial<DownloadHistoryItem>) => void, // état à conserver
   onProgress?: (progress: downloadDrogressType) => void
-) {
+): Promise<"completed" | "paused" | "stopped"> {
   // Écoute des events avant d'invoquer Rust
   const unlisten = await listen("download_progress", (event) => {
-    const { id, percent, downloaded_mb, total_mb, status } =
-      event.payload as DownloadProgress;
+    const payload = event.payload as DownloadProgress;
+    if (payload.id !== id || payload.status !== "Downloading") return;
 
-    if (onProgress && id === modelId.toString()) {
-      historyItem = {
-        ...historyItem,
-        progress: Math.round(percent),
-        downloadedSize: Number(downloaded_mb.toFixed(1)),
-        totalSize: Number.parseFloat(total_mb.toFixed(1)),
-      };
-
-      onProgress({
-        percent: Math.round(percent),
-        downloadSize: Number.parseFloat(downloaded_mb.toFixed(1)),
-        totalSize: Number.parseFloat(total_mb.toFixed(1)),
-      });
-
-      if (status === "Failed") {
-        console.error(`Téléchargement ${id} échoué`);
-        historyItem = {
-          ...historyItem,
-          status: "error",
-        };
-      } else if (status === "Cancelled") {
-        console.warn(`Téléchargement ${id} annulé`);
-        historyItem = {
-          ...historyItem,
-          status: "cancelled",
-        };
-      } else if (status === "Completed") {
-        historyItem = {
-          ...historyItem,
-          status: "completed",
-        };
-        console.log(`Téléchargement ${id} terminé`);
-      }
-
-      updateHistory(historyItem);
-    }
+    const progress = {
+      percent: Math.round(payload.percent),
+      downloadSize: Number(payload.downloaded_mb.toFixed(1)),
+      totalSize: Number(payload.total_mb.toFixed(1)),
+    };
+    onProgress?.(progress);
+    save({
+      progress: progress.percent,
+      downloadedSize: progress.downloadSize,
+      totalSize: progress.totalSize,
+      status: "downloading",
+    });
   });
 
   try {
     // ⚠️ appel invoke après avoir mis en place l'écoute
-    const response = await invoke("download_audio", {
-      id: modelId.toString(),
+    const response = await invoke<DownloadProgress>("download_audio", {
+      id,
       url,
-      fileFullPath: filePath, // fileFullPath correspond au file_full_path Rust. si on file_full_path xa echoue
+      fileFullPath: id, // fileFullPath correspond au file_full_path Rust. si on file_full_path xa echoue
     });
-    return response;
+    if (response.status === "Paused") {
+      save({ status: "paused" });
+      return "paused";
+    }
+    const totalSize = Number(response.total_mb.toFixed(1));
+    save({
+      progress: 100,
+      downloadedSize: totalSize,
+      totalSize,
+      status: "completed",
+    });
+    onProgress?.({ percent: 100, downloadSize: totalSize, totalSize });
+    return "completed";
+  } catch (error) {
+    // Annulation : l'entrée a déjà été retirée. Sinon (coupure réseau…), le
+    // fichier partiel est conservé : on propose de reprendre.
+    if (String(error).includes("cancelled")) return "stopped";
+    save({ status: "paused" });
+    throw error;
   } finally {
     // Arrêter l'écoute des events pour éviter les fuites mémoire
     unlisten();
   }
 }
-
-export const cancelDownload = async (modelId: number): Promise<boolean> => {
-  const response = await invoke("cancel_download", { id: modelId.toString() });
-  console.log(response,'clear data')
-  return response as boolean
-};

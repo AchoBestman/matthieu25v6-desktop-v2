@@ -23,15 +23,36 @@ import { SearchDrawer } from "@/components/commons/search-drawer";
 import "react-confirm-alert/src/react-confirm-alert.css";
 import DonwloadHistoryDropdown from "@/components/commons/download-history";
 import AppUpdaterDropdown from "@/components/commons/app-updater";
+import useLangueUpdates from "@/hooks/use-langue-updates";
+import ErrorFallback from "@/components/commons/error-fallback";
+import DownloadBubble from "@/components/commons/download-bubble";
+import NotificationDropdown from "@/components/commons/notification-dropdown";
 
 export const Route = createRootRoute({
   component: RootComponent,
+  errorComponent: ErrorFallback,
 });
 
 function RootComponent() {
+  useLangueUpdates(); 
   const { lng } = useLangue();
   const [topMenus, setTopMenus] = React.useState(menus);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
+
+  // Hauteur réelle de la barre de menu, publiée en variable CSS : les en-têtes
+  // collants se placent juste dessous, sans valeur écrite en dur.
+  const headerRef = React.useCallback((header: HTMLElement | null) => {
+    if (!header) return;
+    const publish = () =>
+      document.documentElement.style.setProperty(
+        "--app-header-height",
+        `${header.getBoundingClientRect().height}px`
+      );
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
 
   const matches = useMatches();
   const isLandingPage = matches.some((match) => match.pathname === "/landing");
@@ -50,7 +71,7 @@ function RootComponent() {
     <React.Fragment>
       <AppSidebar />
       <SidebarInset className="bg-pkp-sand dark:bg-gray-800">
-        <header className="bg-pkp-indigo sticky top-0 flex justify-between shrink-0 items-center gap-2 border-b p-4 z-1">
+        <header ref={headerRef} className="bg-pkp-indigo sticky top-0 flex justify-between shrink-0 items-center gap-2 border-b p-4 z-1">
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem className="hidden md:block">
@@ -69,6 +90,7 @@ function RootComponent() {
             </BreadcrumbList>
           </Breadcrumb>
           <div className="flex items-center">
+            <NotificationDropdown/>
             <AppUpdaterDropdown />
             <DonwloadHistoryDropdown />
             <SearchCodeIcon
@@ -90,6 +112,7 @@ function RootComponent() {
         open={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
       />
+      <DownloadBubble />
       {/* <TanStackRouterDevtools /> */}
     </React.Fragment>
   );
