@@ -2,11 +2,16 @@
 
 import { createContext, useContext, useMemo, useState, ReactNode } from "react";
 
+type VerseToSelect = { sermon: number; verse: number };
+
 type SermonContextType = {
   number: string;
   fontSize: number;
   verseNumber: string;
   search?: string;
+  // Verset à sélectionner (pour pouvoir le copier) après un clic sur un résultat
+  verseToSelect: VerseToSelect | null;
+  setVerseToSelect: (target: VerseToSelect | null) => void;
   setNumber: (number: string) => void;
   setFontSize: (fontSize: number) => void;
   setVerseNumber: (verseNumber: string) => void;
@@ -32,6 +37,9 @@ export function SermonProvider({
   const [fontSize, setFontSize] = useState(16);
   const [verseNumber, setVerseNumber] = useState("");
   const [search, setSearch] = useState("");
+  const [verseToSelect, setVerseToSelect] = useState<VerseToSelect | null>(
+    null
+  );
 
   const value = useMemo(
     () => ({
@@ -39,12 +47,14 @@ export function SermonProvider({
       fontSize,
       verseNumber,
       search,
+      verseToSelect,
+      setVerseToSelect,
       setNumber,
       setFontSize,
       setVerseNumber,
       setSearch,
     }),
-    [number, fontSize, verseNumber, search]
+    [number, fontSize, verseNumber, search, verseToSelect]
   );
 
   return (

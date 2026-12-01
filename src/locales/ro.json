@@ -29,6 +29,10 @@
     "videos": "Videoclipuri"
   },
   "button": {
+    "expand": "Extinde",
+    "collapse": "Restrânge",
+    "resume": "Reluare",
+    "minimize": "Minimizează",
     "search": "Căutare",
     "pdf": "Descarcă PDF",
     "audio": "Descarcă MP3",

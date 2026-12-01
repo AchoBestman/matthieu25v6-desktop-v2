@@ -29,6 +29,10 @@
     "videos": "فيديوهات"
   },
   "button": {
+    "expand": "توسيع",
+    "collapse": "طي",
+    "resume": "استئناف",
+    "minimize": "تصغير",
     "search": "بحث",
     "pdf": "تحميل PDF",
     "audio": "تحميل MP3",

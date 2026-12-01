@@ -29,6 +29,10 @@
     "videos": "视频"
   },
   "button": {
+    "expand": "展开",
+    "collapse": "收起",
+    "resume": "继续",
+    "minimize": "最小化",
     "search": "搜索",
     "pdf": "下载PDF",
     "audio": "下载MP3",

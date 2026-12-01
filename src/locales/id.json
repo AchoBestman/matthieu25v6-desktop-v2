@@ -29,6 +29,10 @@
     "videos": "Video"
   },
   "button": {
+    "expand": "Perluas",
+    "collapse": "Ciutkan",
+    "resume": "Lanjutkan",
+    "minimize": "Perkecil",
     "search": "Cari",
     "pdf": "Unduh PDF",
     "audio": "Unduh MP3",

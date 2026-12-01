@@ -7,6 +7,7 @@ export const LangueSchema = z.object({
   main: z.number(),
   country_id: z.number().optional(),
   web_translation: z.string(),
+  other_initials: z.string().nullable().optional(),
 });
 
 export type Langue = z.infer<typeof LangueSchema>;
