@@ -29,6 +29,10 @@
     "videos": "வீடியோக்கள்"
   },
   "button": {
+    "expand": "விரி",
+    "collapse": "சுருக்கு",
+    "resume": "தொடர்",
+    "minimize": "சிறிதாக்கு",
     "search": "தேடு",
     "pdf": "PDF பதிவிறக்க",
     "audio": "MP3 பதிவிறக்க",

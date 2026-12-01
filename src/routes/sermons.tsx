@@ -18,7 +18,14 @@ import { Sermon, Verses } from "@/schemas/sermon";
 import { tr } from "@/translation";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import PageLoader from "@/components/loaders/page-loader";
 import { handleConfirmAlert } from "@/lib/alert-confirm-options";
 import { useAudioPlayer } from "@/context/audio-player-context";
@@ -150,6 +157,12 @@ export const DownloadVerseLink = ({
   );
 };
 
+// Mémorisé : le DOM du verset n'est réécrit que si son contenu change, sinon un
+// nouveau rendu (image chargée, etc.) ferait perdre la sélection du texte.
+const VerseText = memo(function VerseText({ html }: { html: string }) {
+  return <span dangerouslySetInnerHTML={{ __html: html }}></span>;
+});
+
 function RouteComponent() {
   const { lng, langName } = useLangue();
   const refs = useRef<(HTMLParagraphElement | null)[]>([]);
@@ -175,6 +188,8 @@ function RouteComponent() {
     setSearch,
     setNumber,
     setVerseNumber,
+    verseToSelect,
+    setVerseToSelect,
   } = useSermon();
 
   const {
@@ -302,6 +317,28 @@ function RouteComponent() {
     handleSearch();
   }, [handleSearch]);
 
+  // Arrivée depuis un résultat de recherche : sélectionner réellement le texte
+  // du verset, pour que « Copier » (clic droit ou Ctrl/Cmd+C) fonctionne.
+  useEffect(() => {
+    if (!verseToSelect || Number(sermon?.number) !== verseToSelect.sermon) return;
+    const index =
+      sermon?.verses?.findIndex(
+        (item) => Number(item.number) === verseToSelect.verse
+      ) ?? -1;
+    if (index === -1) return;
+
+    // Laisser le panneau de recherche se fermer et la page s'afficher.
+    const timer = setTimeout(() => {
+      const node = refs.current[index];
+      if (!node) return;
+      node.scrollIntoView({ behavior: "smooth", block: "center" });
+      window.getSelection()?.selectAllChildren(node);
+      setVerseToSelect(null);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [verseToSelect, sermon]);
+
   useEffect(() => {
     refs.current[0]?.scrollIntoView({
       behavior: "smooth",
@@ -396,10 +433,26 @@ function RouteComponent() {
             background-color: #ca8a04;
             color: white;
           }
+          /* Verset coloré et sélectionné (pour la copie) : la couleur de
+             sélection du système ne doit pas se superposer au fond. */
+          .verse-highlight::selection,
+          .verse-highlight *::selection {
+            background: transparent;
+            color: #ffffff;
+          }
+          .dark .verse-highlight::selection,
+          .dark .verse-highlight *::selection {
+            background: transparent;
+            color: #000000;
+          }
+          .dark .verse-highlight .verse-number::selection {
+            color: #ef4444;
+          }
         `}</style>
         <div className="bg-pkp-sand dark:bg-gray-800">
           <div
-            className={`sticky top-16 w-full -mt-4 h-25 px-2 py-2 bg-pkp-sand dark:bg-gray-800 z-1`}
+            className="sticky w-full -mt-4 px-2 py-2 bg-pkp-sand dark:bg-gray-800 border-b border-pkp-ocean/20 z-1"
+            style={{ top: "var(--app-header-height, 5rem)" }}
           >
             {sermon && (
               <SermonHeader
@@ -435,7 +488,7 @@ function RouteComponent() {
                     }}
                     className={`py-1 ${
                       hasBackground
-                        ? "bg-blue-600 dark:bg-yellow-300"
+                        ? "verse-highlight bg-blue-600 dark:bg-yellow-300"
                         : "bg-transparent"
                     } ${hasBackground ? "text-white dark:text-black" : ""}`}
                   >
@@ -445,19 +498,17 @@ function RouteComponent() {
                       </h1>
                     )}
                     <div>
-                      <span className="font-bold dark:text-red-500">
+                      <span className="verse-number font-bold dark:text-red-500">
                         {verset.number}
                       </span>
-                      <span
-                        dangerouslySetInnerHTML={{
-                          // Ne pas surligner si le verset a l'arrière-plan coloré
-                          __html: ` ${highlightText(
-                            verset.content,
-                            search || "",
-                            !hasBackground
-                          )}`,
-                        }}
-                      ></span>
+                      <VerseText
+                        // Ne pas surligner si le verset a l'arrière-plan coloré
+                        html={` ${highlightText(
+                          verset.content,
+                          search || "",
+                          !hasBackground
+                        )}`}
+                      />
                     </div>
                   </div>
                   <DownloadVerseLink

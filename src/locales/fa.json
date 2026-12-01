@@ -29,6 +29,10 @@
     "videos": "ویدئوها"
   },
   "button": {
+    "expand": "باز کردن",
+    "collapse": "جمع کردن",
+    "resume": "ادامه",
+    "minimize": "کوچک کردن",
     "search": "جستجو",
     "pdf": "دانلود PDF",
     "audio": "دانلود MP3",

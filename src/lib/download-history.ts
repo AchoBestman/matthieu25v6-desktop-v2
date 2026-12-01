@@ -1,7 +1,12 @@
 import { STORAGE_KEY } from "./env";
-import { AudioFolder } from "./utils";
+import { AudioFolder, FileExtension } from "./utils";
 
-type DownloadStatus = "downloading" | "completed" | "cancelled" | "error";
+type DownloadStatus =
+  | "downloading"
+  | "paused"
+  | "completed"
+  | "cancelled"
+  | "error";
 
 export interface DownloadHistoryItem {
   fileName: string;
@@ -15,6 +20,8 @@ export interface DownloadHistoryItem {
   status: DownloadStatus;
   modelId: number;
   albumId?: number;
+  extension?: FileExtension;
+  filePath?: string; // chemin complet, nécessaire pour reprendre
 }
 
 export function loadHistory(): DownloadHistoryItem[] {
@@ -36,13 +43,27 @@ export function updateHistory(item: DownloadHistoryItem) {
   saveHistory(history);
 }
 
+export const findHistory = (fileName: string, folder: AudioFolder) =>
+  loadHistory().find((h) => h.fileName === fileName && h.folder === folder);
+
+/** Retire une seule entrée (plusieurs fichiers peuvent partager le même modelId). */
+export const removeFromHistory = (fileName: string, folder: AudioFolder) => {
+  saveHistory(
+    loadHistory().filter(
+      (h) => !(h.fileName === fileName && h.folder === folder)
+    )
+  );
+};
+
 export const clearHistory = (modelId: number) => {
   const response = loadHistory().filter((h) => h.modelId !== modelId);
   saveHistory(response);
 };
 
+// Efface l'historique des fichiers terminés ; les téléchargements en cours ou
+// en pause sont conservés.
 export const clearHistories = () => {
-  localStorage.removeItem(STORAGE_KEY);
+  saveHistory(loadHistory().filter((h) => h.progress < 100));
 };
 
 export const getHistory = (id: number, type: '-'|'+', firstAudioId?: number) => {

@@ -10,6 +10,8 @@ import {
   CloudDownload,
   File,
   FileAudio2,
+  Pause,
+  Play,
   PlayCircle,
   Trash,
 } from "lucide-react";
@@ -18,7 +20,12 @@ import { useAudioPlayer } from "@/context/audio-player-context";
 import { handleConfirmAlert } from "@/lib/alert-confirm-options";
 import { tr } from "@/translation";
 import { useDebounce } from "use-debounce";
-import { cancelDownload, createPaths, openFile } from "@/lib/utils";
+import { createPaths, openFile } from "@/lib/utils";
+import {
+  cancelFileDownload,
+  pauseFileDownload,
+  resumeFileDownload,
+} from "@/lib/file-downloads";
 import { useDownloadHistory } from "@/context/download-history-context";
 import { useLangue } from "@/context/langue-context";
 
@@ -66,11 +73,6 @@ const DonwloadHistoryDropdown = () => {
         item.fileOriginalName // i pass here to check if current audio has fileOriginalName,if it has, the next and previous audio be taken from local storage
       );
     }
-  };
-
-  const stopDownloaded = async (modelId: number) => {
-    await cancelDownload(modelId); // clear before from the client and next clear locally
-    clearHistory(modelId);
   };
 
   function toggleDropdown(e: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
@@ -144,21 +146,45 @@ const DonwloadHistoryDropdown = () => {
                       </div>
                     </button>
 
-                    <button className="flex cursor-pointer mr-4">
+                    <div className="flex cursor-pointer mr-4">
                       {item.url && item.progress < 100 ? (
+                        <>
+                        <button
+                          className="cursor-pointer mr-2"
+                          title={
+                            item.status === "paused"
+                              ? tr("button.resume")
+                              : tr("button.pause")
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (item.status === "paused") {
+                              resumeFileDownload(item);
+                            } else {
+                              pauseFileDownload(item);
+                            }
+                          }}
+                        >
+                          {item.status === "paused" ? (
+                            <Play className="w-5" />
+                          ) : (
+                            <Pause className="w-5" />
+                          )}
+                        </button>
                         <button
                           className="cursor-pointer"
                           onClick={async (e) => {
                             handleConfirmAlert(
                               tr("button.confirm_action"),
                               false,
-                              () => stopDownloaded(item.modelId)
+                              () => cancelFileDownload(item)
                             );
                             toggleDropdown(e);
                           }}
                         >
                           <Trash className="w-5 text-red-500"></Trash>
                         </button>
+                        </>
                       ) : (
                         <>
                           <button
@@ -186,7 +212,7 @@ const DonwloadHistoryDropdown = () => {
                           </button>
                         </>
                       )}
-                    </button>
+                    </div>
                   </DropdownMenuItem>
                 </li>
               );

@@ -5,6 +5,51 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Comportement d'une application de bureau (et non d'une page web) */
+
+/* Pas d'effet élastique : la fenêtre et les zones défilantes ne rebondissent
+   pas, et un glissement ne déclenche pas le « retour » du navigateur. */
+* {
+  overscroll-behavior: none;
+}
+
+/* La fenêtre ne se déplace jamais de gauche à droite. `clip` sur body évite
+   d'en faire une zone défilante, ce qui casserait les en-têtes collants.
+   Les zones internes (tableaux…) gardent leur propre défilement. */
+html {
+  overflow-x: hidden;
+}
+body {
+  overflow-x: clip;
+}
+
+/* Bouton plier / déplier du titre d'une prédication : onde qui s'élargit */
+@keyframes sermon-toggle-wave {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+.sermon-toggle-wave {
+  opacity: 0;
+  animation: sermon-toggle-wave 0.9s ease-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sermon-toggle-wave {
+    animation: none;
+  }
+}
+
+/* Les images et les liens ne se « décrochent » pas quand on les fait glisser */
+img,
+a {
+  -webkit-user-drag: none;
+}
+
 /* Style pour react-confirm-alert */
 /* Centrage du modal */
 .react-confirm-alert-overlay {

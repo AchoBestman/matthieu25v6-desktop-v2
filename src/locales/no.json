@@ -29,6 +29,10 @@
     "videos": "Videoer"
   },
   "button": {
+    "expand": "Utvid",
+    "collapse": "Skjul",
+    "resume": "Fortsett",
+    "minimize": "Minimer",
     "search": "Søk",
     "pdf": "Last ned PDF",
     "audio": "Last ned MP3",

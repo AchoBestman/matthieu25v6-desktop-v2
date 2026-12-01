@@ -29,6 +29,10 @@
     "videos": "ビデオ"
   },
   "button": {
+    "expand": "展開する",
+    "collapse": "折りたたむ",
+    "resume": "再開",
+    "minimize": "最小化",
     "search": "検索",
     "pdf": "PDFダウンロード",
     "audio": "MP3ダウンロード",

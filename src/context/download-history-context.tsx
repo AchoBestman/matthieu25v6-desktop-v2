@@ -5,6 +5,7 @@ import {
   clearHistory as clearHistoryFromStorage,
   clearHistories as clearHistoriesFromStorage,
 } from "@/lib/download-history";
+import { markInterruptedDownloads } from "@/lib/file-downloads";
 
 type DownloadHistoryContextType = {
   history: DownloadHistoryItem[];
@@ -17,7 +18,10 @@ type DownloadHistoryContextType = {
 const DownloadHistoryContext = createContext<DownloadHistoryContextType | undefined>(undefined);
 
 export const DownloadHistoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [history, setHistory] = useState<DownloadHistoryItem[]>(loadHistoryFromStorage());
+  const [history, setHistory] = useState<DownloadHistoryItem[]>(() => {
+    markInterruptedDownloads();
+    return loadHistoryFromStorage();
+  });
 
   const refreshHistory = () => {
     setHistory(loadHistoryFromStorage()); 

@@ -4,9 +4,14 @@ use std::process::Command;
 use tauri::command;
 use tauri::{Manager, PhysicalSize, Size}; // 👈 ajouté Size
 mod download; // 🔥 importer ton fichier download.rs
+mod flags;
+use flags::fetch_flag;
 use download::DownloadManager; // 🔥 importer le gestionnaire de téléchargement
 use download::cancel_download;
 use download::download_audio;
+use download::discard_download;
+use download::install_database;
+use download::pause_download;
 use std::fs;
 use std::path::PathBuf;
 use tauri::path::BaseDirectory;
@@ -251,6 +256,10 @@ pub fn run() {
             open_file,
             download_audio,
             cancel_download,
+            pause_download,
+            discard_download,
+            install_database,
+            fetch_flag,
             resolve_db_info
         ])
         .setup(|app| {

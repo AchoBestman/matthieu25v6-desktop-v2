@@ -29,6 +29,10 @@
     "videos": "Videolar"
   },
   "button": {
+    "expand": "Genişlet",
+    "collapse": "Daralt",
+    "resume": "Devam et",
+    "minimize": "Küçült",
     "search": "Ara",
     "pdf": "PDF indir",
     "audio": "MP3 indir",

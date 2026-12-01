@@ -29,6 +29,10 @@
     "videos": "Videos"
   },
   "button": {
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "resume": "Resume",
+    "minimize": "Minimize",
     "search": "Search",
     "pdf": "Download pdf",
     "audio": "Download mp3",

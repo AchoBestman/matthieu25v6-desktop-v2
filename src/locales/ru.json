@@ -29,6 +29,10 @@
     "videos": "Видео"
   },
   "button": {
+    "expand": "Развернуть",
+    "collapse": "Свернуть",
+    "resume": "Возобновить",
+    "minimize": "Свернуть",
     "search": "Поиск",
     "pdf": "Скачать PDF",
     "audio": "Скачать MP3",
