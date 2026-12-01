@@ -1,4 +1,26 @@
-Add Hungarian and Vietnamese flag images
+Download manager, automatic language flags and a smoother desktop experience
 
-- Added hu.jpg for the Hungarian flag.
-- Added vn.jpg for the Vietnamese flag.
+DOWNLOADS
+
+- Minimize the download window: a round button at the bottom of the screen shows the number of downloads and their progress.
+- Pause and resume audio, files and language databases, even after restarting the application or losing the connection.
+- The download window now shows the title of what is being downloaded.
+- A language database is replaced only once the new one has been fully downloaded and checked.
+- "Clear all history" now keeps unfinished downloads.
+
+LANGUAGES AND FLAGS
+
+- Mixed flags for languages spoken in several countries.
+- Missing flags are now downloaded automatically and remain available offline.
+- New flag images.
+
+SEARCH AND READING
+
+- Verse references in search results are now written "Kc."
+- When you open a verse from the search results, its text is selected so you can copy it.
+- The sermon title bar no longer moves while scrolling.
+- The sermon title bar can be expanded or collapsed. It is collapsed by default.
+
+INTERFACE
+
+- The window no longer bounces or moves sideways like a web page.
